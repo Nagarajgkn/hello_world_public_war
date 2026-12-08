@@ -10,7 +10,7 @@ steps {
 stage('sonar scan') {
   steps { 
   withSonarQubeEnv('demo') {
-    sh "${mvn}/bin/mvn clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=ventura -Dsonar.projectName='ventura'"
+    sh "${mvn}/bin/mvn clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=test -Dsonar.projectName='test'"
       }
     }
 }
