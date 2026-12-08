@@ -24,12 +24,12 @@ sh "mv webapp.war webapp-${BUILD_NUMBER}.war"
 stage('upload war to jfrog') {
 steps {
   rtUpload (
-serverld: "nagg".
+serverld: "nagg",
 spec:"""{
-  "files":[
+  "files": [
           {
-           "pattern": "webapp.war webapp-${BUILD_NUMBER}.war",
-           "target": "libes-snapshot-local"
+           "pattern": "webapp-${BUILD_NUMBER}.war",
+           "target": "libes-snapshot-local/"
           }
          ]
        }"""
@@ -38,5 +38,3 @@ spec:"""{
    }
   }
 }
-  
-            
