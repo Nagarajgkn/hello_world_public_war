@@ -1,40 +1,39 @@
 pipeline {
-  agent any 
-  stages {
-   stage('check out') { 
-steps {
-   git branch: 'main', credentialsId: 'bbc7084c-6d21-47af-9d8d-448d81d83cdf', url: 'https://github.com/Nagarajgkn/hello_world_public_war.git'
+    agent any
 
-  }
-}
-stage('sonar scan') {
-  steps { 
-  withSonarQubeEnv('demo') {
-    sh "${mvn}/bin/mvn clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=test -Dsonar.projectName='test'"
-      }
+    tools {
+        maven 'Maven3'
     }
-}
-stage('create binaries') { 
-steps {
-sh "mvn clean install"
-sh "cp -R webapp/target/webapp.war."
-sh "mv webapp.war webapp-${BUILD_NUMBER}.war"
-  }
-}
-stage('upload war to jfrog') {
-steps {
-  rtUpload (
-serverld: "nagg",
-spec:"""{
-  "files": [
-          {
-           "pattern": "webapp-${BUILD_NUMBER}.war",
-           "target": "libes-snapshot-local/"
-          }
-         ]
-       }"""
-     )
+
+    stages {
+
+        stage('Check Out') {
+            steps {
+                git branch: 'main',
+                    credentialsId: 'bbc7084c-6d21-47af-9d8d-448d81d83cdf',
+                    url: 'https://github.com/Nagarajgkn/hello_world_public_war.git'
+            }
+        }
+
+        stage('Sonar Scan') {
+            steps {
+                withSonarQubeEnv('demo') {
+                    sh '''
+                        mvn clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+                        -Dsonar.projectKey=test \
+                        -Dsonar.projectName=test
+                    '''
+                }
+            }
+        }
+
+        stage('Create Binaries') {
+            steps {
+                sh 'mvn clean install'
+                sh 'cp webapp/target/webapp.war .'
+                sh "mv webapp.war webapp-${BUILD_NUMBER}.war"
+                sh 'ls -lh *.war'
+            }
+        }
     }
-   }
-  }
 }
