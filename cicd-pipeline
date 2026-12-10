@@ -1,8 +1,18 @@
-pipeline {
+
     agent any
 
     tools {
-        maven 'Maven3'
+        maven 'mvn'
+    }
+
+    options {
+        timestamps()
+        buildDiscarder(logRotator(numToKeepStr: '15'))
+    }
+
+    environment {
+        ARTIFACTORY_REPO = 'ventura-artifact'
+        WAR_ARTIFACT     = "webapp-${env.BUILD_NUMBER}.war"
     }
 
     stages {
@@ -15,11 +25,29 @@ pipeline {
             }
         }
 
+        stage('Check Maven') {
+            steps {
+                sh '''
+                    set -e
+                    echo "Checking Java version"
+                    java -version
+
+                    echo "Checking Maven version"
+                    mvn -version
+
+                    echo "Current workspace"
+                    pwd
+                '''
+            }
+        }
+
         stage('Sonar Scan') {
             steps {
                 withSonarQubeEnv('demo') {
                     sh '''
-                        mvn clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+                        set -e
+                        mvn clean verify \
+                        org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
                         -Dsonar.projectKey=test \
                         -Dsonar.projectName=test
                     '''
@@ -29,11 +57,63 @@ pipeline {
 
         stage('Create Binaries') {
             steps {
-                sh 'mvn clean install'
-                sh 'cp webapp/target/webapp.war .'
-                sh "mv webapp.war webapp-${BUILD_NUMBER}.war"
-                sh 'ls -lh *.war'
+                sh """
+                    set -e
+
+                    echo "Checking generated WAR"
+                    WAR_FILE=\$(find . -path "*/target/*.war" -type f | head -n 1)
+
+                    if [ -z "\$WAR_FILE" ]; then
+                        echo "ERROR: WAR file not generated"
+                        exit 1
+                    fi
+
+                    cp "\$WAR_FILE" "${WAR_ARTIFACT}"
+
+                    echo "Generated WAR:"
+                    ls -lh "${WAR_ARTIFACT}"
+                """
             }
+        }
+
+        stage('Upload WAR to JFrog') {
+            steps {
+                sh """
+                    set -e
+                    if [ ! -f "${WAR_ARTIFACT}" ]; then
+                        echo "ERROR: Missing ${WAR_ARTIFACT} in workspace before Artifactory upload"
+                        exit 1
+                    fi
+                """
+
+                rtUpload(
+                    serverId: 'abcd',
+                    failNoOp: true,
+                    spec: """{
+                        "files": [
+                            {
+                                "pattern": "${WAR_ARTIFACT}",
+                                "target": "${ARTIFACTORY_REPO}"
+                            }
+                        ]
+                    }"""
+                )
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Pipeline completed successfully! WAR uploaded: ${WAR_ARTIFACT} -> ${ARTIFACTORY_REPO}"
+        }
+
+        failure {
+            echo "Pipeline failed on build #${BUILD_NUMBER}. Check console output above the error for details."
+        }
+
+        always {
+            sh "rm -f webapp-*.war || true"
+            echo 'Pipeline execution completed.'
         }
     }
 }
