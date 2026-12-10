@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello-world-war
+  labels:
+    app: hello-world-war
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: hello-world-war
+  template:
+    metadata:
+      labels:
+        app: hello-world-war
+    spec:
+      containers:
+        - name: hello-world-war
+          image: nexusventura/hello-world-war:latest
+          ports:
+            - containerPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello-world-war-svc
+spec:
+  type: ClusterIP
+  selector:
+    app: hello-world-war
+  ports:
+    - port: 80
+      targetPort: 8080
