@@ -13,6 +13,9 @@ pipeline {
     environment {
         ARTIFACTORY_REPO = 'ventura-artifact'
         WAR_ARTIFACT     = "webapp-${env.BUILD_NUMBER}.war"
+        EKS_CLUSTER_NAME = 'ventureadutech-eks-cluster'
+        AWS_REGION       = 'ap-south-1'
+        K8S_NAMESPACE    = 'ventureadutech'
     }
 
     stages {
@@ -133,20 +136,40 @@ pipeline {
                 }
             }
         }
-    }
 
-    post {
-        success {
-            echo "Pipeline completed successfully! WAR uploaded: ${WAR_ARTIFACT} -> ${ARTIFACTORY_REPO}"
-        }
+        stage('Deploy to EKS Cluster') {
+            steps {
+                withCredentials([
+                    [
+                        $class: 'AmazonWebServicesCredentialsBinding',
+                        credentialsId: 'aws-eks-creds',
+                        accessKeyVariable: 'AWS_ACCESS_KEY_ID',
+                        secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
+                    ]
+                ]) {
+                    sh '''
+                        set -e
+                        export AWS_DEFAULT_REGION="${AWS_REGION}"
+                        IMAGE_TAG="nexusventura/hello-world-war:${BUILD_NUMBER}"
 
-        failure {
-            echo "Pipeline failed on build #${BUILD_NUMBER}. Check console output above the error for details."
-        }
+                        aws eks update-kubeconfig \
+                          --name "${EKS_CLUSTER_NAME}" \
+                          --region "${AWS_REGION}"
 
-        always {
-            sh "rm -f webapp-*.war webapp.war || true"
-            echo 'Pipeline execution completed.'
+                        kubectl create namespace "${K8S_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f -
+                        kubectl apply -f k8s/deployment.yaml -n "${K8S_NAMESPACE}"
+                        kubectl set image deployment/hello-world-war \
+                          hello-world-war="${IMAGE_TAG}" \
+                          -n "${K8S_NAMESPACE}"
+
+                        kubectl rollout status deployment/hello-world-war \
+                          -n "${K8S_NAMESPACE}" \
+                          --timeout=180s
+
+                        kubectl get pods,svc -n "${K8S_NAMESPACE}"
+                    '''
+                }
+            }
         }
     }
 }
