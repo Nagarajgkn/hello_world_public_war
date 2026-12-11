@@ -120,6 +120,7 @@ pipeline {
                 ]) {
                     sh """
                         set -e
+                        rm -f webapp-*.war webapp.war
                         WAR_NAME="webapp-${BUILD_NUMBER}.war"
                         IMAGE_NAME="\${DOCKERHUB_USER}/hello-world-war"
 
@@ -140,6 +141,11 @@ pipeline {
         stage('Deploy to EKS Cluster') {
             steps {
                 withCredentials([
+                    usernamePassword(
+                        credentialsId: '730a0211-be5b-4b8a-8dce-d81b2eac3dec',
+                        usernameVariable: 'DOCKERHUB_USER',
+                        passwordVariable: 'DOCKERHUB_PASS'
+                    ),
                     [
                         $class: 'AmazonWebServicesCredentialsBinding',
                         credentialsId: 'aws-eks-creds',
@@ -150,7 +156,7 @@ pipeline {
                     sh '''
                         set -e
                         export AWS_DEFAULT_REGION="${AWS_REGION}"
-                        IMAGE_TAG="nexusventura/hello-world-war:${BUILD_NUMBER}"
+                        IMAGE_TAG="${DOCKERHUB_USER}/hello-world-war:${BUILD_NUMBER}"
 
                         aws eks update-kubeconfig \
                           --name "${EKS_CLUSTER_NAME}" \
@@ -170,6 +176,12 @@ pipeline {
                     '''
                 }
             }
+        }
+    }
+
+    post {
+        cleanup {
+            sh 'rm -f webapp-*.war webapp.war'
         }
     }
 }
