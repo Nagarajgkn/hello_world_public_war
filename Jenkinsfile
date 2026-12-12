@@ -90,7 +90,7 @@ pipeline {
                 """
 
                 rtUpload(
-                    serverId: 'abcd',
+                    serverId: 'Nexus-ventura',
                     failNoOp: true,
                     spec: """{
                         "files": [
